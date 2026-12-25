@@ -132,7 +132,8 @@ What has been checked on a real Nikon D700, and what has not. Unedited log files
 - **Firmware patch:** flashed on the camera. It powers on, and holding OK loads focus peaking, in Live View and
   without opening Live View. This is what the owner reports; there is no log of the final build.
 - **Launcher:** started with OK, it loaded focus peaking and then ran the `hello` example.
-- **Focus peaking:** the marks show in Live View. Measured with an earlier build of the same algorithm: about 14
+- **Focus peaking:** the marks show in Live View. In low light the owner finds version 1.1 much better than 1.0, which marked the grain as if it
+  were in focus. Measured with an earlier build: about 14
   images per second, with all marks renewed about every 2 images. In a comparison with a RAW photo taken at f/1.4, the
   marks fell on the sharpest part of the picture.
 - **Sleep:** when the camera goes to sleep everything in memory is lost, and OK loads it again.

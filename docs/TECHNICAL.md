@@ -58,7 +58,7 @@ When the camera goes to sleep the main processor loses all its memory, on-chip a
 
 ## Focus peaking app (`apps/peaking`)
 
-- **Where it lives:** the resident part (3.3 KB of code and its data) from `0x6800B9A0`, and a copy of the interrupt table at `0x6800FC00`.
+- **Where it lives:** the resident part (3.7 KB of code and its data) from `0x6800B9A0`, and a copy of the interrupt table at `0x6800FC00`.
 - **Hook:** the processor's table register (TBR) points to the copy, with one entry changed: 0x40, the system calls. Only when the
   return address is `0x130D1A` (the Live View call above) does it paint, in the Live View task and before the image is shown.
   Every other call goes on to the original handler.
@@ -67,6 +67,11 @@ When the camera goes to sleep the main processor loses all its memory, on-chip a
 - **Algorithm:** the one of the D600 ([peak.h](https://github.com/ClassicLantern/classic-lantern-d600/blob/main/apps/peaking/peak.h)).
   An edge is marked if its step is above the threshold, is the largest of the 7 around it, and is at least 60 % of their
   range. Threshold T = base + 2·max(global median, strength·zone noise), with base 12/9/6/4 for levels 0/1/2/3.
+- **Low light, only on the D700:** black pixels show no noise, so in the zone 0 (brightness 0-31) the threshold of the D600 falls to the minimum and
+  the noise of its brighter pixels gets marked. In a real image in low light, a little darker, 471 of 555 marks were there. Now noise is
+  recognised by the lowest noise among the zones 1-4, because detail raises one zone or another and noise raises all of them. If there is noise, the threshold rises
+  inside zone 0 up to that of zone 1, zones with few samples use the ones next to them, and only marks with 2 more (3 with a lot of noise)
+  in the 7×7 cells around are painted. Without noise the marks are those of the D600.
 - **Limit:** four pixels are tested at once, and a jump of 240 or more (of 255) between two neighbouring pixels could go unseen.
 - **Speed:** each row is copied in sequence to on-chip RAM and analysed there. Most of the work is in assembly.
 

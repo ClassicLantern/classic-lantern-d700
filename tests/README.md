@@ -14,7 +14,7 @@ libraries it includes. It also needs a JDK, `gcc` and Python 3, and a copy of th
 | File | What it checks |
 |---|---|
 | `LoaderTest.java` | Short and long presses of the buttons, with the screen off, in the menus and in Live View; damaged or missing app; no card; sleep; the menu. The launcher: several apps, order, disabled, damaged, missing or too big apps, two apps that want the same memory, bad lists. Registers and stack intact on every call. |
-| `PeakingTest.java` | Installation, other system calls untouched, Live View images, opening again, sleep, unknown firmware. The marks are compared one by one with those of the D600 algorithm. |
+| `PeakingTest.java` | Installation, other system calls untouched, Live View images, opening again, sleep, unknown firmware. The marks are compared one by one with those of the D600 algorithm, plus the rules for noise. |
 | `host/d600ref.c` | The original D600 algorithm on the PC: the reference. |
 | `gen_scene.py` | Makes a synthetic Live View image, half sharp and half out of focus. |
 

@@ -1,9 +1,8 @@
 # Focus peaking (Classic Lantern D700 app)
 
 Marks in red, in Live View, the edges that are in focus. It measures how wide each edge transition is, not
-just its contrast, so out-of-focus edges with strong contrast are not marked. In low light the
-threshold adapts to the image noise. It is the same algorithm as in Classic Lantern D600, and in the tests it marks exactly
-the same points.
+just its contrast, so out-of-focus edges with strong contrast are not marked. It is the
+algorithm of Classic Lantern D600, with an improvement for low light.
 
 ## Install
 
@@ -30,11 +29,20 @@ One line of text. Examples: `0`, `2`, `0 B20`. The file is read when the app is 
 | `L` | Write logs: `LOGS/PKn.TXT` when it is loaded, and measurements each time Save/load settings is opened. |
 | `C` | With `L`: also save a Live View image without marks (`LOGS/LVn.BIN`). Only for tests. |
 
+## Low light
+
+In low light the image has a lot of grain, and a grain dot looks like a sharp edge. The app notices the grain by itself and then:
+
+- it asks for more contrast before marking something, above all in the parts that are nearly black;
+- it does not mark lone dots, only marks with others nearby.
+
+So in the dark there are fewer marks, and nearly without light there may be none: the grain hides the edges. With a clean image the marks are
+exactly those of the D600. The camera draws the focus box into the image, so the box is marked too.
+
 ## Performance
 
-On the camera, with an earlier build of the same algorithm: 0.215 ms per row, all marks renewed every 1.8 images, about 14
-images per second. The app compares two time budgets (25 and 40 ms per image) and keeps the long one only if it does not slow Live
-View down; the camera tested chose 25.
+On the camera, with an earlier build: 0.215 ms per row, all marks renewed every 1.8 images, about 14 images per second. The analysis takes up to
+25 ms per image. That time was measured on the camera: it does not slow Live View down, and 40 ms does.
 
 ## Build
 

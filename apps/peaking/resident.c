@@ -6,21 +6,32 @@
      step = |p[x+1]-p[x]| or |p[y+1]-p[y]|;  range = max - min of the 8 pixels around it, in that direction.
      Marked if step > T(brightness), it is the largest of the 7 steps and it is >= 60 % of the range.
      T = base + 2 * max(median of the steps, kb/10 * noise of the brightness zone).
+   Low light, only on the D700. Black pixels show no noise, so they hide it: in the zone 0 (nearly black) the threshold of the D600 falls to
+   the minimum and the noise of its brighter pixels gets marked, and the strength, chosen from the whole image, can be too low. Here noise
+   is recognised by the FLOOR: the lowest noise among the zones 1-4 (brightness 32-159). Detail raises one zone or another; noise raises
+   all of them. If there is noise:
+   - the strength is at least 20 or 30; with a lot of it, 20 or 25 is enough because of the last rule;
+   - a zone with few samples takes the highest threshold of its nearest zones, and inside zone 0 the threshold goes up to that of zone 1;
+   - only the marks with 2 more (3 with a lot of noise) in the 7x7 cells around are painted. Noise gives loose marks, edges give lines.
+   Without noise, everything is as in the D600.
    Runs inside the Live View task, once per image, just before the firmware asks for the screen to be refreshed.
    No system calls and no firmware functions.   GPL-3.0-or-later. Copyright (C) 2026 Classic Lantern contributors. */
 #include "resident.h"
 #define W IMG_W
-#define PAINT_MAX 12              /* ms of painting per image */
+#define PAINT_MAX 18              /* ms of painting per image; the camera leaves at least 31 ms free after the usual work */
 #define Y0 2                      /* cell rows: image rows 4..474, as in the D600 */
 #define Y1 238
 #define HB 64
 #define NB 8
 #define MINB 800
 #define CAP_EVERY 64
-#define BUDGET_MAX 40             /* ms of analysis per image: enough for a whole image */
-#define BUDGET_SAFE 25             /* measured on the camera: does not slow Live View down */
+#define BUDGET 25                 /* ms of analysis per image: measured on the camera, 25 does not slow Live View down and 40 does (10-15 %) */
 #define BUDGET_MIN 6
 #define KEEP 16
+#define NOISE 119                 /* floor, in hundredths of a step (lower quartile): there is noise */
+#define NOISE2 181
+#define MUCH 5                    /* median of the steps: a lot of noise */
+#define VERYMUCH 9
 res_stat res_st;
 res_cfg res_conf;
 u32 res_map[PK_ROWS * PK_WPR];
@@ -28,10 +39,9 @@ static u32 row[321];              /* the row being analysed and the one below */
 static u16 bh[NB][HB];            /* steps per brightness zone; a whole image gives 37288 samples at most */
 static u8 Tb[256];                /* threshold for each brightness */
 static u32 list[161], hits[32];               /* words of the row with some big step */
-static u32 hn, next, pass, hpass, busy, limit;
+static u32 hn, next, pass, hpass, busy, low;
 
 u32 res_selftest(u32 v){ return (v ^ 0x5A5A5A5Au) + res_st.frames; }
-u32 res_speed(u32 n){ u32 t = CL_CLOCK_MS; register u32 a = 1, b = 2; for (; n; n--) { a += b; b ^= a; __asm__ volatile("" : "+r"(a), "+r"(b)); } return CL_CLOCK_MS - t; }
 void copy_rows(const u32 *src, u32 *dst);
 u32 *filter_row(u32 *mid, u32 *list, const u32 *k);
 
@@ -57,28 +67,65 @@ static __attribute__((noinline)) void scan(u32 y, int noise){                   
 }
 /* after 4 rounds: new thresholds, exactly as pk_frame and pk_bins do in the D600 */
 static void thresholds(void){
-    res_stat *st = &res_st; u32 half = hn >> 1, acc = 0, med = 0, kb;
+    res_stat *st = &res_st; u32 half = hn >> 1, acc = 0, med = 0, kb, few = 0, floor = 9999, T, q[NB];
     if (hn) { for (; med < HB - 1; med++) { for (int b = 0; b < NB; b++) acc += bh[b][med]; if (acc > half) break; } } else med = 2;
-    st->med = med; st->T = res_conf.base + 2 * med;
-    kb = res_conf.kauto ? (med <= 1 ? 10u : med == 2 ? 20u : 30u) : res_conf.kb;
-    st->kbe = kb;
-    for (u32 b = 0; b < NB; b++) {
-        u16 *c = bh[b]; u32 n = 0, Tz = st->T;
-        for (int i = 0; i < HB; i++) n += c[i];
-        if (kb && n >= MINB) {
-            u32 ac = 0, i = 0;
+    for (u32 b = 0; b < NB; b++) {                         /* lower quartile of each zone, in hundredths */
+        u16 *c = bh[b]; u32 n = 0, ac = 0, i = 0; int q100;
+        for (int k = 0; k < HB; k++) n += c[k];
+        q[b] = 0;
+        if (n >= MINB) {
             while (i < HB - 1 && (ac + c[i]) * 4 < n) { ac += c[i]; i++; }
-            u32 ci = c[i] ? c[i] : 1; int q100 = (int)(i * 100) + (int)udiv((n - ac * 4) * 100, ci * 4) - 50;
-            if (q100 < 0) q100 = 0;
-            u32 e = udiv((u32)q100 * 211 + 5000, 10000), ek = udiv(e * kb + 5, 10), mm = med;
-            if (ek > mm) mm = ek;
-            Tz = res_conf.base + 2 * mm;
+            q100 = (int)(i * 100) + (int)udiv((n - ac * 4) * 100, (c[i] ? c[i] : 1) * 4) - 50;
+            if (q100 > 0) q[b] = q100;
+            if (b >= 1 && b <= 4 && q[b] < floor) floor = q[b];
+        } else few |= 1u << b;
+        for (int k = 0; k < HB; k++) c[k] = 0;
+    }
+    kb = res_conf.kb;
+    if (res_conf.kauto) {
+        kb = med <= 1 ? 10 : med == 2 ? 20 : med < MUCH ? 30 : med < VERYMUCH ? 20 : 25;
+        if (med < MUCH && floor >= NOISE) { if (floor >= NOISE2) kb = 30; else if (kb < 20) kb = 20; }
+    }
+    st->med = med; st->T = T = res_conf.base + 2 * med; st->kbe = kb;
+    low = 0;
+    if (kb && floor >= NOISE) low = 2;
+    if (kb && med >= MUCH) low = 3;
+    for (u32 b = 0; b < NB; b++) {
+        u32 m = udiv(udiv(q[b] * 211 + 5000, 10000) * kb + 5, 10);
+        st->Tbin[b] = res_conf.base + 2 * (m > med ? m : med);
+    }
+    for (int b = 0; b < NB; b++) {
+        u32 Tz = st->Tbin[b], up = 0;
+        if (low && few >> b & 1) {
+            int i = b, j = b;
+            while (i >= 0 && few >> i & 1) i--;
+            while (j < NB && few >> j & 1) j++;
+            if (i >= 0 && st->Tbin[i] > Tz) Tz = st->Tbin[i];
+            if (j < NB && st->Tbin[j] > Tz) Tz = st->Tbin[j];
         }
-        st->Tbin[b] = Tz;
-        for (int i = 0; i < HB; i++) c[i] = 0;
-        for (int i = 0; i < 32; i++) Tb[b * 32 + i] = (u8)(Tz > 255 ? 255 : Tz);
+        if (Tz > 255) Tz = 255;
+        if (b == 1 && low && Tz > Tb[31]) up = Tz - Tb[31];            /* zone 0 was done with one threshold: now it goes up to this one */
+        for (int i = 0; i < 32; i++) {
+            Tb[b * 32 + i] = (u8)Tz;
+            if (up) Tb[i] = (u8)(Tb[i] + (up * (i < 24 ? i + 8 : 32) >> 5));
+        }
     }
     hn = 0; set_kk();
+}
+/* 1 if the cell (row y, column c) has at least need marked cells more in the 7x7 around it */
+static __attribute__((noinline)) int company(int y, int c, int need){
+    static const signed char order[7] = { 0, -1, 1, -2, 2, -3, 3 };       /* nearest first: edges are accepted soon */
+    int i = c >> 5, b = c & 31, s = 28 - b; u32 w;
+    for (int k = 0; k < 7; k++) {
+        int d = order[k]; const u32 *m;
+        if ((u32)(y + d) >= PK_ROWS) continue;
+        m = res_map + (y + d) * PK_WPR + i;
+        if (b >= 3 && s >= 0) w = m[0] >> s & 0x7F;                       /* the 7 columns are in one word, nearly always */
+        else if (s < 0) w = (m[0] << -s | (i < PK_WPR - 1 ? m[1] >> (32 + s) : 0)) & 0x7F;
+        else w = (m[0] >> s | (i ? m[-1] << (4 + b) : 0)) & 0x7F;
+        for (; w; w &= w - 1) if (--need < 0) return 1;                   /* the cell itself is one of them */
+    }
+    return 0;
 }
 static __attribute__((noinline)) u32 paint(u32 t0){
     u32 n = 0;
@@ -86,10 +133,15 @@ static __attribute__((noinline)) u32 paint(u32 t0){
         const u32 *m = res_map + y * PK_WPR;
         volatile u16 *Y = (volatile u16 *)(IMG_SRC + y * 2 * W); volatile u8 *B = (volatile u8 *)(IMG_SRC + IMG_CB + y * 320);
         for (int i = 0; i < PK_WPR; i++) {
-            u32 w = m[i];
+            u32 w = m[i], ok = ~0u;
+            if (low && w) {                                /* quick yes for most cells of an edge: two neighbours, on two sides */
+                u32 a = m[i - PK_WPR], b = m[i + PK_WPR], s = w << 1, r = w >> 1;
+                a |= a << 1 | a >> 1; b |= b << 1 | b >> 1;
+                ok = low > 2 ? 0 : (s & r) | (a & b) | ((s | r) & (a | b));
+            }
             for (int c = i * 32; w; c++, w <<= 1) {
                 while (!(w >> 28)) { w <<= 4; c += 4; }
-                if ((int)w < 0) { Y[c] = 0x5151; Y[c + 320] = 0x5151; B[c] = 90; B[c + (IMG_CR - IMG_CB)] = 240; n++; }
+                if ((int)w < 0 && ((int)(ok << (c & 31)) < 0 || company(y, c, low))) { Y[c] = 0x5151; Y[c + 320] = 0x5151; B[c] = 90; B[c + (IMG_CR - IMG_CB)] = 240; n++; }
             }
         }
         if (CL_CLOCK_MS - t0 > PAINT_MAX) { res_st.pt_cut++; break; }
@@ -112,17 +164,10 @@ void res_frame(u32 sp){
         u32 idle = now - st->last_out;
         u32 spare = now - st->last_in;                     /* the camera always keeps KEEP ms of the time between images */
         add(&st->idle, idle);
-        /* does the long budget slow Live View down? Blocks of 32 images with one and the other, 6 in all; repeated every 4096 */
-        u32 c = f & 4095, k = c >> 5 & 1;
-        if (c < 192) {
-            if (!c) st->gap[0].n = st->gap[1].n = st->gap[0].sum = st->gap[1].sum = 0;
-            if ((c & 31) > 1) add(&st->gap[k], spare);
-            limit = k ? BUDGET_MAX : BUDGET_SAFE;
-        } else if (c == 192) limit = st->gap[1].sum * st->gap[0].n * 100 > st->gap[0].sum * st->gap[1].n * 106 ? BUDGET_SAFE : BUDGET_MAX;
-        st->limit = limit;
-        budget = spare > KEEP + limit ? limit : spare > KEEP + BUDGET_MIN ? spare - KEEP : BUDGET_MIN;
+        add(&st->gap, spare);
+        budget = spare > KEEP + BUDGET ? BUDGET : spare > KEEP + BUDGET_MIN ? spare - KEEP : BUDGET_MIN;
         if (idle < 5) budget = BUDGET_MIN;
-        if (budget < limit) st->short_cut++;
+        if (budget < BUDGET) st->short_cut++;
     }
     if (res_conf.cap && f % CAP_EVERY == 32) {                           /* clean copy of the image, for the log */
         const volatile u32 *s = (const volatile u32 *)IMG_SRC; volatile u32 *d = (volatile u32 *)CAP_BUF; t = CL_CLOCK_MS;

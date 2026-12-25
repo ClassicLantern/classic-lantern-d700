@@ -2,7 +2,7 @@
 # Builds build/PEAKING.BIN. Needs fr30-elf-gcc in PATH (see ../../toolchain).   GPL-3.0-or-later
 set -e
 cd "$(dirname "$0")"; O=build; mkdir -p $O
-fr30-elf-gcc -Os -fno-tree-loop-distribute-patterns -fno-delayed-branch -ffreestanding -fno-builtin -nostdlib -Wall -Wextra -Werror -c resident.c -o $O/resident.o
+fr30-elf-gcc -Os -fno-tree-loop-im -fno-tree-loop-distribute-patterns -fno-delayed-branch -ffreestanding -fno-builtin -nostdlib -Wall -Wextra -Werror -c resident.c -o $O/resident.o
 fr30-elf-as resident.s -o $O/entry.o
 fr30-elf-gcc -nostdlib -Wl,--no-warn-rwx-segments -T resident.ld -o $O/resident.elf $O/entry.o $O/resident.o
 fr30-elf-objdump -d $O/resident.elf > $O/resident.lst; fr30-elf-objcopy -O binary $O/resident.elf $O/resident.bin

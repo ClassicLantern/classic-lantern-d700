@@ -1,6 +1,6 @@
 /* Resident part: entry points. GPL-3.0-or-later. Copyright (C) 2026 Classic Lantern contributors. */
  .section .text.start,"ax"
- .long 0x44375031, res_hook, res_selftest, res_speed, res_testint, 0, res_st, res_conf, res_map, __bss_start, __res_end
+ .long 0x44375031, res_hook, res_selftest, 0, res_testint, 0, res_st, res_conf, res_map, __bss_start, __res_end
 /* Replaces vector 0x40 (all system calls). Interrupt state: @SP = return PC, @(SP+4) = PS.
    Every call goes on to the original handler, except the one made by the Live View task to show a new image. */
  .global res_hook

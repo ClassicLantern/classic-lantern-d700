@@ -80,7 +80,7 @@ public class PeakingTest {
             long t0=tick; run(0x130D08,0x130D1A,50_000_000L); max=Math.max(max,tick-t0);
             ok&=kernelHits==1&&kregs[4]==0x11&&kregs[5]==8&&kregs[12]==-0x30&&cpu.getReg(15)==0x9F28E200&&cpu.getReg(FrCPUState.SSP)==0x8400&&cpu.getReg(FrCPUState.MDH)==0x31&&cpu.getReg(FrCPUState.MDL)==0x32&&cpu.getReg(FrCPUState.RP)==0x130D08; for(int i=6;i<12;i++) ok&=cpu.getReg(i)==0x2000+i; ok&=cpu.getReg(14)==0x200E;
             if(f==5) ph1=grab(); if(f==20) mem.pages.size(); }
-        check(ok,"every image: exactly one refresh call, registers, MD and both stacks intact"); check(st(0)==N,"images counted "+st(0)); System.out.println("  max instructions per image "+max+", rounds "+st(20)+", full images "+st(21)+", analysis us/row "+(1000L*st(17)/Math.max(1,st(18)))+", max ms "+st(19)+", limit "+st(12)+", gaps "+st(5)+"/"+st(4)+" "+st(9)+"/"+st(8)+", stack left at "+Integer.toHexString(st(43)));
+        check(ok,"every image: exactly one refresh call, registers, MD and both stacks intact"); check(st(0)==N,"images counted "+st(0)); System.out.println("  max instructions per image "+max+", rounds "+st(15)+", full images "+st(16)+", analysis us/row "+(1000L*st(12)/Math.max(1,st(13)))+", max ms "+st(14)+", paint max ms "+st(18)+", stack left at "+Integer.toHexString(st(38)));
         Files.write(Paths.get(v[2]+"/ph1.bin"),ph1); Files.write(Paths.get(v[2]+"/ph2.bin"),grab());
         if(System.getProperty("prof")!=null){ StringBuilder b=new StringBuilder(); for(int i=0;i<prof.length;i++) if(prof[i]>0) b.append(Integer.toHexString(0x6800B9A0+i)).append(' ').append(prof[i]).append('\n'); Files.write(Paths.get(System.getProperty("prof")),b.toString().getBytes()); }
         /* 4. the marks against the ones given by the original D600 algorithm on the PC (tests/host/d600ref.c) */
@@ -88,6 +88,8 @@ public class PeakingTest {
         for(int i=0;i<rf.length;i+=4){ int k=(rf[i]&255)|(rf[i+1]&255)<<8|(rf[i+2]&255)<<16|(rf[i+3]&255)<<24; want[(k/640)/2*320+(k%640)/2]=true; }
         int map=mem.load32(0x6800B9A0+32); for(int i=0;i<76800;i++){ have[i]=(mem.load32(map+i/320*40+(i%320)/32*4)&(0x80000000>>>(i%320&31)))!=0; if(want[i]) tot++; if(want[i]!=have[i]) bad++; }
         check(bad==0,"marks identical to the D600's: "+tot+" cells, "+bad+" differences");
+        byte[] pt=Files.readAllBytes(Paths.get(v[6]+".p")); int pb=0,pn=0; byte[] scr=Files.readAllBytes(Paths.get(v[2]+"/ph2.bin")); for(int i=0;i<76800;i++){ int y=i/320*2,x=i%320*2; boolean on=(scr[0x4B000+i]&255)==90&&(scr[0x5DC00+i]&255)==240&&(scr[y*640+x]&255)==0x51&&(scr[y*640+641+x]&255)==0x51; if(on) pn++; if(on!=(pt[i]!=0)) pb++; }
+        check(pb==0,"painted on the screen: "+pn+" cells, "+pb+" differences with the reference");
         /* 5. opened again: nothing changes, only the log */
         realInt=false; int H=0; for(int i=0;i<3344;i+=4) H=H*31+mem.load32(0x6800B9A0+i); int fr=st(0); files.put("A:\\LOGS\\PK1.TXT",new byte[10]); openMenu(); System.out.println(calls); System.out.println(new String(written.get("A:\\LOGS\\PK2.TXT")));
         int H2=0; for(int i=0;i<3344;i+=4) H2=H2*31+mem.load32(0x6800B9A0+i); check(cpu.getReg(FrCPUState.TBR)==0x6800FC00&&H==H2&&st(0)==fr&&mem.load32(0x6800FC00+0x3FC-0x100)==mem.load32(0x6800B9A4),"opened again: peaking stays on, code and counters untouched");

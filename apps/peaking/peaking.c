@@ -70,7 +70,7 @@ static int save_file(const char *name, const void *b, u32 n){
 static char name[] = "A:\\LOGS\\PK1.TXT", fl[] = "A:\\LOGS\\LV1.BIN", fm[] = "A:\\LOGS\\MAP1.BIN";
 
 static const char *const F[] = { "frames        ", "first ms      ", "last in ms    ", "last out ms   ",
- "gap25 n       ", "gap25 sum     ", "gap25 min     ", "gap25 max     ", "gap40 n       ", "gap40 sum     ", "gap40 min     ", "gap40 max     ", "budget chosen ",
+ "gap n         ", "gap sum       ", "gap min       ", "gap max       ",
  "idle n        ", "idle sum      ", "idle min      ", "idle max      ",
  "analysis ms   ", "analysis rows ", "analysis max  ", "rounds        ", "full images   ", "paint ms      ", "paint max     ", "marks         ", "marks max     ", "paint cut     ",
  "skip output   ", "skip busy     ", "short budget  ", "captures      ", "capture ms    ", "median        ", "B used        ", "T             ",
@@ -83,7 +83,7 @@ static void report(void){
     char *p = TXT; const u32 *s;
     if (RES->st->caps) save_file(fl, (void *)CAP_BUF, IMG_SIZE);      /* first: the message box reuses this buffer */
     save_file(fm, (void *)RES->map, PK_ROWS * PK_WPR * 4);
-    p = put(p, "Classic Lantern D700 - peaking 8, report\r\n"); s = (const u32 *)RES->st;
+    p = put(p, "Classic Lantern D700 - peaking 10, report\r\n"); s = (const u32 *)RES->st;
     for (u32 i = 0; i < sizeof F / sizeof F[0]; i++) p = line(p, F[i], s[i]);
     p = line(p, "tbr           ", get_tbr()); p = line(p, "ms clock      ", CL_CLOCK_MS);
     save_file(name, TXT, (u32)(p - TXT));
@@ -149,7 +149,7 @@ int app_main(u32 from, const char *dir){
         fl[10] = fm[11] = name[10];
     }
     if (on) { if (g.log) report(); if (!CL_BUTTON(from)) message("PEAKING ON"); return 1; }
-    p = put(p, "Classic Lantern D700 - peaking 8, install\r\n"); p = line(p, "ms clock      ", CL_CLOCK_MS); q = p;
+    p = put(p, "Classic Lantern D700 - peaking 10, install\r\n"); p = line(p, "ms clock      ", CL_CLOCK_MS); q = p;
     p = put(p, "starting\r\n"); if (g.log) save_file(name, TXT, (u32)(p - TXT));       /* if the camera stops, this is what we find */
     p = q; e = install(&p, &g);
     p = line(p, "result        ", (u32)e); p = line(p, "tbr           ", get_tbr());

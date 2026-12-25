@@ -15,8 +15,7 @@
 typedef struct { u32 n, sum, min, max; } res_gap;
 typedef struct {
     u32 frames, first, last_in, last_out;         /* clock in ms */
-    res_gap gap[2];                               /* interval between images with the safe / long budget */
-    u32 limit;                                    /* budget chosen, ms */
+    res_gap gap;                                  /* interval between images */
     res_gap idle;                                 /* time the camera leaves free between our work and the next image */
     u32 an_ms, an_rows, an_max, rounds, full;     /* analysis; a round = the whole image; full = done in one go */
     u32 pt_ms, pt_max, marks, marks_max, pt_cut;  /* painting */
@@ -28,7 +27,7 @@ typedef struct {
     u32 magic;
     void *hook;
     u32 (*selftest)(u32);
-    u32 (*speed)(u32);
+    void *unused;
     void *testint;
     u32 spare;
     res_stat *st;

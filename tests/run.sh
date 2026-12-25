@@ -10,10 +10,16 @@ javac -nowarn -cp "$CP" -d $B LoaderTest.java PeakingTest.java
 gcc -O2 -w -DPEAK_H_D600="\"$D6/apps/peaking/peak.h\"" -o $B/d600ref host/d600ref.c
 echo "== loader, screen off";   java -cp "$B:$CP" LoaderTest "$FW" $L
 echo "== loader, in Live View"; java -cp "$B:$CP" LoaderTest "$FW" $L LV
-p() { # name noise brightness base B images settings
-  echo "== focus peaking: $1"; python3 gen_scene.py $B/$1.raw $2 $3; $B/d600ref $B/$1.raw $4 $5 $B/$1.ref
+p() { # name noise brightness base B images settings black
+  echo "== focus peaking: $1"; python3 gen_scene.py $B/$1.raw $2 $3 $8; $B/d600ref $B/$1.raw $4 $5 $B/$1.ref
   java -cp "$B:$CP" PeakingTest "$FW" $APP $B 59000 $B/$1.raw $6 $B/$1.ref "$7"; }
 p normal 1 1 12 99 220 ""
 p noisy 6 0.6 12 99 220 "0"
 p dark 3 0.25 4 99 220 "3"
 p fixed 3 0.6 14 15 180 "14 B15"
+p grainy 7 0.5 12 99 260 "0"
+p grainy2 11 0.5 12 99 260 "0"
+p off 9 0.6 9 0 180 "1 B0"
+p strong 9 0.6 12 20 180 "0 B20"
+p night 7 0.6 12 99 260 "0" 360
+p night2 5 0.5 9 99 260 "1" 440

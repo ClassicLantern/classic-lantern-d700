@@ -1,0 +1,8 @@
+Classic Lantern D700 - sleep test 1
+ms since start      000028DA
+tbr                 000EFC00
+on-chip marks (3E)  00000000
+sdram marks (3E)    00000000
+written on-chip     0000003E
+written sdram       0000003E
+tbr now             6800FC00

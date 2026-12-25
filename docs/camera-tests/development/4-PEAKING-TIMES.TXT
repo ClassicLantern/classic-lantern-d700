@@ -1,0 +1,48 @@
+Classic Lantern D700 - peaking 4, removed
+frames        000001F4
+first ms      0000618F
+last in ms    0001074D
+last out ms   00010768
+gap25 n       0000005A
+gap25 sum     00001959
+gap25 min     00000036
+gap25 max     000000C5
+gap40 n       00000059
+gap40 sum     00001B8E
+gap40 min     00000037
+gap40 max     00000086
+budget chosen 00000019
+idle n        000001F1
+idle sum      00005018
+idle min      0000001D
+idle max      000000C3
+analysis ms   000036FB
+analysis rows 0000FF75
+analysis max  00000028
+rounds        00000115
+full images   0000002B
+paint ms      000002F6
+paint max     00000005
+marks         000004BC
+marks max     00000C26
+paint cut     00000000
+skip output   00000000
+skip busy     00000000
+short budget  00000001
+captures      00000000
+capture ms    00000000
+median        00000002
+B used        00000014
+T             00000010
+zone 0        00000010
+zone 1        00000014
+zone 2        00000018
+zone 3        00000018
+zone 4        00000018
+zone 5        00000010
+zone 6        00000010
+zone 7        00000010
+task sp       9F28E1BC
+lv flags      83078000
+tbr           000EFC00
+ms clock      00011CD5

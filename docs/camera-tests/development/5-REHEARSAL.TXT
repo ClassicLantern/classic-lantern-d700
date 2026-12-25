@@ -1,0 +1,4 @@
+Classic Lantern D700 - loader rehearsal 2
+ms since start 0000228E
+result         00000000
+tbr            6800FC00

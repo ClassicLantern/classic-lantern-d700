@@ -1,0 +1,7 @@
+Classic Lantern D700 - peaking 7, install
+ms clock      00006276
+base          0000000C
+B (auto: 10)  0000000A
+auto          00000001
+result        00000000
+tbr           6800FC00

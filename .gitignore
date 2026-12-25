@@ -1,0 +1,13 @@
+# build output
+build/
+*.o
+*.elf
+*.lst
+*.class
+__pycache__/
+# never commit Nikon firmware, original or patched
+D700_*.bin
+B700_*.BIN
+B700_*.bin
+patched/
+original/

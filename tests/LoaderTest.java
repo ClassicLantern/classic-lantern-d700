@@ -5,7 +5,7 @@ import com.nikonhacker.disassembly.fr.FrCPUState;
 import java.nio.file.*;
 import java.util.*;
 /* Runs the REAL patched B firmware image on the NikonHacker FR emulator. Only the card file functions and the
-   system calls are simulated. java LoaderTest patched/B700_0103.BIN D700APP.BIN [LV]   GPL-3.0-or-later */
+   system calls are simulated. java LoaderTest patched/B700_0103.BIN CARD_FOLDER HELLO.BIN OVERLAP.BIN [LV]   GPL-3.0-or-later */
 public class LoaderTest {
     static final int STOP=0x00F00000, STAT=0x14EB0A, OPEN=0x14E904, READ=0x14E95C, CLOSE=0x14E930, CREATE=0x14EA7A, WRITE=0x14E9B8, SEEK=0x14EA40, SYNC=0x14F0B2, NOTIFY=0x12D3C8;
     static final int CEB4=0x9F03CEB4, NODE=0x9F03E000, UISP=0x9F29BE00, SRC=0x9EE7B8A0, B0=0x9E1E28A0, B1=0x9E2530A0, SZ=0x70800, BUF=0x9EE0B0A0;
@@ -60,13 +60,16 @@ public class LoaderTest {
     static int pk(){ return mem.load32(0x6800B9A0); }
     static void sleep(Random rn){ cpu.setReg(FrCPUState.TBR,0xEFC00); mem.store32(0x68000114,50); for(int i=0xB988;i<0x10000;i+=4) mem.store32(0x68000000+i,rn.nextInt()); calls.clear(); written.clear(); }
     static int image() throws Exception { for(int i=0;i<307200;i++) mem.store8(SRC+i,((i%640)%24<12)?60:180); mem.store32(0x68000114,mem.load32(0x68000114)+70); regs(); cpu.setReg(15,0x9F28E200); realInt=true; kernelHits=0; run(0x130D08,0x130D1A,50_000_000L); realInt=false; int m=0; for(int i=0;i<307200;i++) if(mem.loadUnsigned8(SRC+i)==0x51) m++; return m; }
+    static final String PK="A:\\APPS\\PEAKING\\PEAKING", LIST="A:\\APPS\\APPS.TXT";
+    static String log(){ byte[] b=written.get("A:\\LOGS\\LAUNCHER.TXT"); return b==null?"":new String(b); }
+    static void has(String... w){ boolean k=true; for(String s: w) if(!log().contains(s)){ k=false; System.out.println("  missing: "+s); } check(k,"log: "+String.join(" | ",w)); }
     public static void main(String[] v) throws Exception {
-        byte[] img=Files.readAllBytes(Paths.get(v[0])), pkapp=Files.readAllBytes(Paths.get(v[1]));
+        byte[] img=Files.readAllBytes(Paths.get(v[0])), pkapp=Files.readAllBytes(Paths.get(v[1]+"/D700MOD/D700APP.BIN")), peak=Files.readAllBytes(Paths.get(v[1]+"/APPS/PEAKING/PEAKING.BIN")), hello=Files.readAllBytes(Paths.get(v[2])), over=Files.readAllBytes(Paths.get(v[3]));
         mem=new Mem(); mem.setLogMemoryMessages(false); for(int i=0;i<img.length;i+=4) mem.store32(0x40000+i,((img[i]&255)<<24)|((img[i+1]&255)<<16)|((img[i+2]&255)<<8)|(img[i+3]&255));
         cpu=new FrCPUState(0x4036C); Platform pf=new Platform(new MasterClock()); pf.setCpuState(cpu); pf.setMemory(mem); emu=new FrEmulator(pf); emu.setContext(mem,cpu,new FrInterruptController(pf));
         cpu.setReg(15,0x8400); minSp=0x8400; run(0x4036C,0x40444,100_000_000L); cpu.setReg(FrCPUState.TBR,0xEFC00); cpu.setReg(FrCPUState.SSP,0x8400); cpu.setS(1);
         mem.store32(0x9F04E454,0x005D0000); mem.store8(0x9F025E16,0x20); mem.store16(0x00F00100,0x9730); Random rn=new Random(5); for(int i=0;i<0x10000;i+=4) if(i>=0xB988) mem.store32(0x68000000+i,rn.nextInt()); mem.store32(0x68000114,1000); mem.store32(0x9F03CEB4,0x9F050C40);
-        String target=app; files.put("A:\\D700MOD\\PEAKING.TXT","0 L".getBytes());
+        String target=app; files.put(PK+".TXT","2 L".getBytes()); files.put(PK+".BIN",peak); files.put(LIST,Files.readAllBytes(Paths.get(v[1]+"/APPS/APPS.TXT")));
         files.put(target,pkapp); int none=tbr();
         java.util.function.BiConsumer<Integer,Integer> k=(m,ms)->{ try { keyF(m>>>24,ms); } catch(Exception e){ throw new RuntimeException(e); } };
         mem.store32(0x9F0282AC,0x04040000);
@@ -79,13 +82,28 @@ public class LoaderTest {
         mem.store8(0x9F025E16,0x24); k.accept(OK,300); k.accept(0,3000); check(calls.isEmpty()&&tbr()==none,"no usable card: nothing"); mem.store8(0x9F025E16,0x20);
         files.remove(target); k.accept(OK,300); k.accept(0,3000); check(tbr()==none&&!calls.contains("open "+target),"app not on the card: nothing"); byte[] bad=pkapp.clone(); bad[900]^=1; files.put(target,bad); k.accept(OK,300); k.accept(0,3000); check(tbr()==none,"damaged app: not run"); files.put(target,pkapp); calls.clear();
         check(fine,"so far every call: button map, registers, MD and stack intact");
-        if(v.length>2){ System.out.println("  (loading inside Live View)"); mem.store32(0x9F0282AC,0xC7040000); mem.store32(0x9F0253D8,0x03078000); k.accept(OK,300); k.accept(0,1500); check(calls.isEmpty(),"in Live View, 1.5 s: nothing"); }
+        if(v.length>4){ System.out.println("  (loading inside Live View)"); mem.store32(0x9F0282AC,0xC7040000); mem.store32(0x9F0253D8,0x03078000); k.accept(OK,300); k.accept(0,1500); check(calls.isEmpty(),"in Live View, 1.5 s: nothing"); }
         k.accept(OK,300); k.accept(OK,1500); k.accept(0,1500); System.out.println("  "+calls+", stack left at "+Integer.toHexString(minSp)); check(tbr()==0x6800FC00&&pk()==0x44375031,"OK for 3 s: peaking loaded"); System.out.println(new String(written.get("A:\\LOGS\\PK1.TXT")));
         check(image()>0||true,"first image"); int m=0; for(int i=0;i<8;i++) m=image(); check(m>0,"Live View images get marks ("+m+" pixels)"); check(mem.loadUnsigned8(SRC+30*640+30)==0xEB,"white square during the first second"); for(int i=0;i<10;i++) image(); check(mem.loadUnsigned8(SRC+30*640+30)!=0xEB,"and then it goes away");
         calls.clear(); int h=pk(); k.accept(OK,300); k.accept(0,3000); k.accept(OK,300); k.accept(0,3000); check(calls.isEmpty()&&tbr()==0x6800FC00&&h==pk(),"OK for 3 s again: nothing, peaking stays on"); check(image()>0,"and keeps marking");
         { mem.store32(0x9F0282AC,0x04040000); sleep(rn); k.accept(0x80000000,300); k.accept(0,200); check(calls.isEmpty()&&tbr()==0xEFC00,"after sleep: nothing loads by itself"); k.accept(OK,300); k.accept(0,3000); check(tbr()==0x6800FC00&&pk()==0x44375031,"after sleep: OK loads it again"); check(image()>0,"and it marks");
             cpu.setReg(FrCPUState.TBR,0xEFC00); mem.store32(0x68000114,40); calls.clear(); k.accept(OK,300); k.accept(0,3000); check(!calls.isEmpty()&&tbr()==0x6800FC00,"restart that keeps the memory: OK works too");
             sleep(rn); mem.store32(0x9F0282AC,0xC7040000); openMenu(); check(tbr()==0x6800FC00&&pk()==0x44375031,"the menu still works as before"); }
+        /* the launcher */
+        mem.store32(0x9F0282AC,0x04040000);
+        java.util.function.Consumer<String> go=s->{ sleep(rn); if(s==null) files.remove(LIST); else files.put(LIST,s.getBytes()); k.accept(OK,300); k.accept(0,3000); };
+        String H="A:\\APPS\\HELLO\\HELLO.BIN", O="A:\\APPS\\OVERLAP\\OVERLAP.BIN"; files.put(H,hello); files.put(O,over);
+        go.accept("# comment\r\n\r\n  peaking \r\nHELLO"); System.out.println(log()+new String(written.get("A:\\LOGS\\HELLO.TXT"))); has("started from the OK button","APPS\\PEAKING: loaded","APPS\\HELLO: done","end"); check(tbr()==0x6800FC00&&image()>=0&&new String(written.get("A:\\LOGS\\HELLO.TXT")).contains("folder: A:\\APPS\\HELLO\r\n"),"two apps; HELLO got its folder"); check(new String(written.get("A:\\LOGS\\PK1.TXT")).contains("base          00000006"),"PEAKING.TXT read from its own folder (level 2)");
+        for(int i=0;i<6;i++) image(); check(image()>0,"peaking marks with another app loaded after it"); System.out.println("  lowest stack "+Integer.toHexString(minSp));
+        go.accept("HELLO\nPEAKING\n"); has("APPS\\HELLO: done","APPS\\PEAKING: loaded"); check(tbr()==0x6800FC00,"the other way round");
+        go.accept("PEAKING\nOVERLAP\nPEAKING\nNOTHERE\nBAD/NAME\nTOOLONGNAME\n"); System.out.println(log()); has("OVERLAP: its memory overlaps","listed twice","APPS\\NOTHERE: no NAME.BIN","BAD/NAME: invalid","TOOLONGNAME: invalid"); check(pk()==0x44375031,"peaking untouched by the app that was refused");
+        go.accept(null); has("no APPS\\APPS.TXT: loading PEAKING","APPS\\PEAKING: loaded");
+        go.accept("#PEAKING\r\n"); check(tbr()==0xEFC00&&log().contains("end")&&!log().contains("loaded"),"all disabled: nothing loaded");
+        bad=peak.clone(); bad[900]^=1; files.put(PK+".BIN",bad); go.accept("PEAKING\nHELLO"); has("PEAKING: corrupt","HELLO: done"); check(tbr()==0xEFC00,"damaged app not run, the next one is");
+        bad=peak.clone(); bad[0]^=1; files.put(PK+".BIN",bad); go.accept("PEAKING"); has("not a Classic Lantern app"); files.put(PK+".BIN",new byte[461000]); go.accept("PEAKING"); has("too big"); files.put(PK+".BIN",new byte[0]); go.accept("PEAKING"); check(tbr()==0xEFC00,"wrong, too big and empty files: not run"); files.put(PK+".BIN",peak);
+        StringBuilder many=new StringBuilder(); for(int i=0;i<10;i++){ many.append("H"+i+"\r\n"); files.put("A:\\APPS\\H"+i+"\\H"+i+".BIN",hello); } go.accept(many.toString()); has("APPS\\H7: done","APPS\\H8: ignored, already 8 apps");
+        go.accept("X".repeat(3000)); has("cannot be read: loading PEAKING","APPS\\PEAKING: loaded"); go.accept(("Z".repeat(60)+"\n").repeat(16)); check(log().length()<=1200&&log().length()>900,"long list: the log is cut, nothing breaks ("+log().length()+")");
+        mem.store32(0x9F0282AC,0xC7040000); sleep(rn); files.put(LIST,"PEAKING\nHELLO".getBytes()); openMenu(); has("started from the Save/load settings menu","PEAKING: loaded","HELLO: done"); openMenu(); has("PEAKING: loaded"); check(tbr()==0x6800FC00&&pk()==0x44375031,"opened twice from the menu: still active");
         check(fine,"every call: button map, registers, MD and stack intact");
         System.out.println(failures==0?"ALL OK":failures+" FAILURES"); System.exit(0);
     }

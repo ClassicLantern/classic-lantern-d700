@@ -30,6 +30,14 @@ the version. Updating with only B works (camera).
   their signature, and only while the millisecond clock (`0x68000114`) has not gone back.
 - Loading: `A:\D700MOD\D700APP.BIN` to `0x9EE0B0A0`; checks size, header and sum; flushes the caches; calls the app.
 
+## Launcher (`apps/launcher`)
+
+- It is an ordinary package for the loader, which puts it at `0x9EE0B0A0`. Its first instructions copy it to `0x9EE790A0`, the last 10 KB of the
+  same buffer, and go on there. So each app finds the same address and the same conditions as if the loader had run it.
+- It reads `APPS\APPS.TXT` and runs each app in turn. Before each one it saves its log, so if an app stops the camera the log says which.
+- It only uses card functions that had already worked on the camera. That is why there is a list, as on the D3300, instead of looking for folders,
+  as on the D600.
+
 ## Sleep
 
 When the camera goes to sleep the main processor loses all its memory, on-chip and external, and starts from zero when it wakes
@@ -37,7 +45,7 @@ When the camera goes to sleep the main processor loses all its memory, on-chip a
 
 ## Memory
 
-- External RAM: no 64 KB block was left untouched after Live View and photos (camera).
+- External RAM: no 64 KB block was left untouched after Live View and photos (camera). So we know no external memory for apps that stay active.
 - `0x6800B988`–`0x6800FFFF` of on-chip RAM is free: it kept its contents after a burst and Live View (camera). HDMI, USB and video output were not covered.
 - Code runs fastest from on-chip RAM. External RAM is only fast when read in sequence (camera).
 

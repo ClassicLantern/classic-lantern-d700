@@ -1,0 +1,4 @@
+Classic Lantern D700 launcher 1.0, started from the OK button
+APPS\PEAKING: loaded
+APPS\HELLO: done
+end

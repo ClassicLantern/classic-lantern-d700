@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/D700APP.BIN. Needs fr30-elf-gcc in PATH (see ../../toolchain).   GPL-3.0-or-later
+# Builds build/PEAKING.BIN. Needs fr30-elf-gcc in PATH (see ../../toolchain).   GPL-3.0-or-later
 set -e
 cd "$(dirname "$0")"; O=build; mkdir -p $O
 fr30-elf-gcc -Os -fno-tree-loop-distribute-patterns -fno-delayed-branch -ffreestanding -fno-builtin -nostdlib -Wall -Wextra -Werror -c resident.c -o $O/resident.o
@@ -17,4 +17,4 @@ for m in re.finditer(r'\tb\w+(:d)? ([0-9a-f]{8}) ',l):
     if not 0x6800B9A0<=int(m[2],16)<0x6800B9A0+len(b): sys.exit('branch out of the program: '+m[0])
 open(o+'/resident_bin.h','w').write('static const u32 resident_bin[] = {'+','.join('0x%08Xu'%v for v in struct.unpack('>%dI'%(len(b)//4),b))+'};\n'); print('resident',len(b),'bytes')
 P
-python3 ../../sdk/mkapp.py $O/D700APP.BIN peaking.c tbr.s
+python3 ../../sdk/mkapp.py $O/PEAKING.BIN peaking.c tbr.s --resident 6800B9A0-68010000

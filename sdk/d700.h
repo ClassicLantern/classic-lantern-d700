@@ -32,6 +32,20 @@ typedef int  (*cl_close_t)(int fd);
 #define CL_APP_BASE 0x9EE0B0A0u
 #define CL_APP_MAX  0x00070800u
 #define CL_APP_MAGIC 0x44374150u          /* "D7AP" */
+#define CL_LAUNCHER 0x9EE790A0u           /* the launcher runs from here to the end of the buffer */
+
+/* An app is   int app_main(u32 from, const char *dir)   and returns 1 = stays active, 0 = finished, negative = did not start.
+   dir is only valid when the launcher runs the app: use CL_DIR(from, dir), for example "A:\\APPS\\HELLO". */
+#define CL_FROM_MENU   0u
+#define CL_FROM_BUTTON 1u
+#define CL_FROM_LAUNCHER 0x100u           /* added by the launcher */
+#define CL_BUTTON(from) (((from) & 0xFF) == CL_FROM_BUTTON)
+#define CL_DIR(from, dir) (((from) & CL_FROM_LAUNCHER) ? (dir) : "A:\\D700MOD")
+
+/* On-chip RAM that the firmware never uses: the only place we know for the part of an app that stays active. */
+#define CL_RES_BASE 0x6800B9A0u
+#define CL_RES_END  0x68010000u
+#define CL_RES_MAGIC 0x52455331u          /* "RES1", see app_crt.s */
 
 /* Image layer: menus, playback and Live View. 640x480 planar YCbCr 4:2:0 (Cb and Cr 320x240).
    Seen on the camera: menus are drawn here, not on the palette layer. */

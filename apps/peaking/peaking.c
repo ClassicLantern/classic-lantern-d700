@@ -83,20 +83,21 @@ static void report(void){
     char *p = TXT; const u32 *s;
     if (RES->st->caps) save_file(fl, (void *)CAP_BUF, IMG_SIZE);      /* first: the message box reuses this buffer */
     save_file(fm, (void *)RES->map, PK_ROWS * PK_WPR * 4);
-    p = put(p, "Classic Lantern D700 - peaking 7, report\r\n"); s = (const u32 *)RES->st;
+    p = put(p, "Classic Lantern D700 - peaking 8, report\r\n"); s = (const u32 *)RES->st;
     for (u32 i = 0; i < sizeof F / sizeof F[0]; i++) p = line(p, F[i], s[i]);
     p = line(p, "tbr           ", get_tbr()); p = line(p, "ms clock      ", CL_CLOCK_MS);
     save_file(name, TXT, (u32)(p - TXT));
 }
-/* D700MOD\\PEAKING.TXT, optional, same format as in the D600: 0-3 = level (0 fewest marks) or 10-40 = threshold base;
+/* PEAKING.TXT in the folder of the app, optional, same format as in the D600: 0-3 = level (0 fewest marks) or 10-40 = threshold base;
    B0-B30 = strength of the brightness threshold (no B = automatic); L = write logs; C = also keep a Live View image */
-static void config(res_cfg *g){
+static void config(res_cfg *g, const char *dir){
     static const u8 lv[4] = { 12, 9, 6, 4 }; char b[64]; u32 got = 0, i, done = 0; int fd;
     g->base = lv[0]; g->kb = 10; g->kauto = 1; g->cap = g->log = 0;
     if (!CARD_ready()) return;
     CARD_begin(CARD_BUSY);
-    u32 st[8];
-    if (CF_stat("A:\\D700MOD\\PEAKING.TXT", st) == 0 && (fd = CF_open("A:\\D700MOD\\PEAKING.TXT", 0, 0)) >= 0) {
+    u32 st[8]; char path[40];
+    *put(put(path, dir), "\\PEAKING.TXT") = 0;
+    if (CF_stat(path, st) == 0 && (fd = CF_open(path, 0, 0)) >= 0) {
         if (CF_read(fd, b, st[5] < sizeof b ? st[5] : sizeof b, &got) != 0) got = 0;
         CF_close(fd);
     }
@@ -136,23 +137,24 @@ static int install(char **pp, const res_cfg *g){
     set_tbr(VEC_RAM);
     return 0;
 }
-void app_main(u32 from){
+int app_main(u32 from, const char *dir){
     u32 st[8]; char *p = TXT, *q; int e; static char err[] = "ERROR 0"; res_cfg g;
     int on = get_tbr() == VEC_RAM && RES->magic == RES_MAGIC;
-    if (!CARD_ready()) return;
-    config(&g);
+    if (!CARD_ready()) return on ? 1 : -1;
+    config(&g, CL_DIR(from, dir));
     if (g.log) {
         CARD_begin(CARD_BUSY);
         while (name[10] < '9' && CF_stat(name, st) == 0) name[10]++;
         CARD_end(~CARD_BUSY);
         fl[10] = fm[11] = name[10];
     }
-    if (on) { if (g.log) report(); if (!from) message("PEAKING ON"); return; }
-    p = put(p, "Classic Lantern D700 - peaking 7, install\r\n"); p = line(p, "ms clock      ", CL_CLOCK_MS); q = p;
+    if (on) { if (g.log) report(); if (!CL_BUTTON(from)) message("PEAKING ON"); return 1; }
+    p = put(p, "Classic Lantern D700 - peaking 8, install\r\n"); p = line(p, "ms clock      ", CL_CLOCK_MS); q = p;
     p = put(p, "starting\r\n"); if (g.log) save_file(name, TXT, (u32)(p - TXT));       /* if the camera stops, this is what we find */
     p = q; e = install(&p, &g);
     p = line(p, "result        ", (u32)e); p = line(p, "tbr           ", get_tbr());
     if (g.log || e) save_file(name, TXT, (u32)(p - TXT));
-    if (from) return;                                      /* loaded with OK, screen off: Live View will show a white square */
+    if (CL_BUTTON(from)) return e ? -e : 1;                /* loaded with OK, screen off: Live View will show a white square */
     err[6] = (char)('0' + e); message(e ? err : "PEAKING ON");
+    return e ? -e : 1;
 }

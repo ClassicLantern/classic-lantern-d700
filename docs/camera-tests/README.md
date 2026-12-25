@@ -1,8 +1,17 @@
 # Camera test logs
 
-Unedited log files written by a real Nikon D700 (firmware B 1.03) to its card. Only the file names were changed. They come
-from **development builds**: the final build writes no logs unless you ask for them, so there is no log of it. Numbers are
-hexadecimal.
+Unedited log files written by a real Nikon D700 (firmware B 1.03) to its card. Only the names of the development files were changed.
+
+## launcher
+
+The firmware patch and the binaries of this repository, started with the OK button, with `PEAKING` and `HELLO` in `APPS.TXT`.
+
+- `LAUNCHER.TXT`: focus peaking loaded, then `hello` run.
+- `HELLO.TXT`: written by the `hello` example, which got its own folder from the launcher.
+
+## development
+
+Test builds used before. Numbers are hexadecimal.
 
 | File | What it shows |
 |---|---|
@@ -10,4 +19,4 @@ hexadecimal.
 | `development/2-BEFORE-SLEEP.TXT` | Marks left in memory are still there while the camera is awake (`3E` of `3E`). |
 | `development/3-AFTER-SLEEP.TXT` | After one minute asleep: clock restarted, 0 marks left. Sleep clears the memory. |
 | `development/4-PEAKING-TIMES.TXT` | Focus peaking, build 4: 500 images. `analysis ms` / `analysis rows` = 0.215 ms per row. |
-| `development/5-REHEARSAL.TXT`, `6-REHEARSAL-PEAKING.TXT` | The OK button code tried from RAM, before writing it to flash: OK loaded focus peaking (build 7, the one in this repository). `result` 0 = no error. |
+| `development/5-REHEARSAL.TXT`, `6-REHEARSAL-PEAKING.TXT` | The OK button code tried from RAM, before writing it to flash: OK loaded focus peaking (build 7; build 8, the one in this repository, only changes where it reads its settings). `result` 0 = no error. |

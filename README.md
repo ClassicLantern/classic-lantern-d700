@@ -20,7 +20,7 @@ memory card, starting with focus peaking for manual lenses. Each camera has its 
 | Nikon D3300 | 1.02 | [classic-lantern-d3300](https://github.com/ClassicLantern/classic-lantern-d3300) |
 | Nikon D700 | A 1.04 / B 1.03 | this repository |
 
-They share the idea of apps on the card and the focus peaking algorithm. **Their files are not
+They share the card layout, the idea of apps in folders and the focus peaking algorithm. **Their files are not
 interchangeable:** each camera has a different processor or firmware. Never flash or load the files of one
 camera on another.
 
@@ -28,8 +28,8 @@ camera on another.
 
 - The camera powers on as usual. Nothing is loaded and the card is not read.
 - Hold **only** the **OK** button for about 3 seconds and release it, with the screen off or in Live View:
-  Classic Lantern loads the app on the card and runs it.
-- The app stays active until you turn the camera off **or it goes to sleep** (when the exposure meter turns
+  Classic Lantern loads the apps listed in `APPS/APPS.TXT` on the card and runs them.
+- Apps stay active until you turn the camera off **or it goes to sleep** (when the exposure meter turns
   off). On the D700 sleep clears the memory, so hold OK again afterwards.
 - This repository contains no Nikon firmware, original or modified. The patcher applies the
   changes on your own computer to the official file you download from Nikon.
@@ -38,11 +38,16 @@ camera on another.
 
 | App | What it does |
 |---|---|
+| [Launcher](apps/launcher/launcher.c) | Loads the apps in the `APPS` folder. Installed by default. |
 | [Focus peaking](apps/peaking/README.md) | Marks in-focus edges in red in Live View, with automatic low-light noise filtering. Installed by default. |
-| [Hello](apps/hello/hello.c) | Example for developers: shows a box on the screen and writes a text file. Not on the card. |
+| [Hello](apps/hello/hello.c) | Minimal example for developers: writes a text file. Not on the card. |
 
-The ready-to-copy binary of focus peaking is in the [card](card) folder. For now the D700 loads **one app at a
-time**: there is no launcher yet. Writing your own app: see [docs/APPS.md](docs/APPS.md).
+Ready-to-copy binaries of the launcher and focus peaking are in the [card](card) folder. Writing your own app: see
+[docs/APPS.md](docs/APPS.md).
+
+**Limit:** the D700 has very little free memory for apps that stay active, about 18 KB, and focus peaking takes nearly all of it. Apps
+that do something and finish work next to it, but a second app that stays active does not fit for now. The launcher refuses it and says so
+in its log.
 
 ## Tested on a real camera
 
@@ -51,12 +56,13 @@ What has been checked on a real Nikon D700, and what has not. Unedited log files
 
 - **Firmware patch:** flashed on the camera. It powers on, and holding OK loads focus peaking, in Live View and
   without opening Live View. This is what the owner reports; there is no log of the final build.
+- **Launcher:** started with OK, it loaded focus peaking and then ran the `hello` example.
 - **Focus peaking:** the marks show in Live View. Measured with an earlier build of the same algorithm: about 14
   images per second, with all marks renewed about every 2 images. In a comparison with a RAW photo taken at f/1.4, the
   marks fell on the sharpest part of the picture.
 - **Sleep:** when the camera goes to sleep everything in memory is lost, and OK loads it again.
-- **Not checked on the camera:** HDMI or video output (peaking does nothing there), USB, the `hello` example
-  since the last changes to the compiler, and going back to the official firmware.
+- **Not checked on the camera:** HDMI or video output (peaking does nothing there), USB, and going back to the official
+  firmware.
 
 It has been tested on **one** camera so far. If you try it on yours, please open an issue, whether it works or not.
 
@@ -111,15 +117,24 @@ Only firmware B is changed. Firmware A stays as it is.
 
 The firmware version still reads B 1.03. Before loading anything, check that all the buttons work.
 
-## 3. Install the app (on the card)
+## 3. Install the apps (on the card)
 
 Copy the contents of the `card` folder of this repository to the **root** of the card:
 
 ```
-D700MOD/D700APP.BIN      the app that Classic Lantern runs: focus peaking
-D700MOD/PEAKING.TXT      its settings
-LOGS/                    the apps write their logs here
+D700MOD/D700APP.BIN        the launcher (Classic Lantern runs this file; do not move it)
+APPS/APPS.TXT              the apps to load: one folder name per line
+APPS/PEAKING/PEAKING.BIN   focus peaking: each app in its own folder,
+APPS/PEAKING/PEAKING.TXT   with the program named like the folder, plus its own files
+LOGS/                      the apps write their logs here
 ```
+
+- **Add an app:** copy its folder into `APPS` and add its name to `APPS/APPS.TXT`.
+  **Disable it:** put a `#` in front of its name.
+- Folder names: 1–8 letters, digits, `_` or `-`. Up to 8 apps.
+- `LOGS/LAUNCHER.TXT` shows what was loaded.
+
+If you used the first version, without launcher, delete the old `D700MOD` folder first.
 
 Checksums are in `card/SHA256SUMS.txt`. Formatting the card deletes these files: copy them again afterwards.
 
@@ -132,9 +147,9 @@ Checksums are in `card/SHA256SUMS.txt`. Formatting the card deletes these files:
 
 - Holding another button at the same time cancels the long press. More than a minute does not count either.
 - In the menus, in playback and in the information screen a long press of OK does nothing new.
-- Once the app is running, later long presses do nothing, so you cannot switch it off by accident.
+- Once the apps are loaded, later long presses do nothing, so you cannot switch them off by accident.
 - After the camera sleeps, hold OK again.
-- **Second way to load it:** MENU → SETUP MENU → Save/load settings. The menu keeps its normal use.
+- **Second way to load them:** MENU → SETUP MENU → Save/load settings. The menu keeps its normal use.
 
 ## Going back to the official firmware
 
@@ -148,7 +163,8 @@ From reading the updater, Nikon's own `D700_0104.bin` should also be accepted. N
 | Button | zoom-out (ISO), on release | i, after 3 seconds | OK, on release |
 | Where | anywhere | Live View and information screen | Live View and screen off |
 | Later long presses | passed to the apps | ignored | ignored |
-| Apps | every folder in `APPS` | the ones listed in `APPS/APPS.TXT` | one, in `D700MOD` |
+| Finding apps | every folder in `APPS` | the folders listed in `APPS/APPS.TXT` | the folders listed in `APPS/APPS.TXT` |
+| Several apps active at once | yes | yes | not next to focus peaking (memory) |
 | Apps stay until | power-off | power-off | power-off or sleep |
 | Peaking color | red | 7 colors | red |
 

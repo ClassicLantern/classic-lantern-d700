@@ -7,7 +7,7 @@ the same points.
 
 ## Install
 
-`D700APP.BIN` and, optionally, `PEAKING.TXT`, in the folder `D700MOD` of the card. Hold **OK** for about 3 seconds
+The folder `APPS/PEAKING` with `PEAKING.BIN` and, optionally, `PEAKING.TXT`, and a line `PEAKING` in `APPS/APPS.TXT`. Hold **OK** for about 3 seconds
 with the screen off or in Live View. A white square shows during the first second of Live View.
 
 Peaking stays on until the camera is turned off or goes to sleep. Loading it again changes nothing.
@@ -45,6 +45,8 @@ sh apps/peaking/build.sh
 | File | What it is |
 |---|---|
 | `resident.c`, `resident.s` | the part that stays in memory and paints each image |
-| `peaking.c`, `tbr.s` | the installer, which the loader runs once |
+| `peaking.c`, `tbr.s` | the installer, which the launcher runs once |
+
+It stays in `0x6800B9A0`–`0x6800FFFF`, nearly all the free on-chip memory of the camera.
 
 How it works: [docs/TECHNICAL.md](../../docs/TECHNICAL.md).

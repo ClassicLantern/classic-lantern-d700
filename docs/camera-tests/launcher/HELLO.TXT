@@ -1,0 +1,4 @@
+Hello from Classic Lantern on the Nikon D700!
+folder: A:\APPS\HELLO
+started from: the OK button
+milliseconds since the camera woke up: 7379
